@@ -1,0 +1,38 @@
+component: "Monitoring"
+
+reviewers:
+- simonpasquier
+- jan--f
+- slashpai
+- danielmellado
+- marioferh
+- machine424
+
+approvers:
+- simonpasquier
+- jan--f
+- slashpai
+- danielmellado
+- marioferh
+- machine424
+
+emeritus_approvers:
+- dgrisonnet
+- squat
+- paulfantom
+- metalmatze
+- krasi-georgiev
+- pgier
+- s-urbaniak
+- LiliC
+- fpetkovski
+- prashbnair
+- PhilipGough
+- bison
+- arajkumar
+- bwplotka
+- sthaha
+- JoaoBraveCoding
+- juanrh
+- raptorsun
+- rexagod
