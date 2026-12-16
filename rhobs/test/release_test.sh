@@ -4,6 +4,7 @@ set -euo pipefail
 shopt -s inherit_errexit
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 RELEASE="$ROOT/rhobs/release.sh"
+ART_DOCKERFILES=(Dockerfile.operator Dockerfile.admission-webhook Dockerfile.prometheus-config-reloader)
 if [[ -z "${TMPDIR:-}" && -d /tmp/opencode ]]; then export TMPDIR=/tmp/opencode; fi
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
@@ -44,6 +45,8 @@ fixture() {
 	cp -- "$ROOT/.github/actions/setup-e2e/action.yaml" "$SRC/.github/actions/setup-e2e/action.yaml"
 	write "$SRC/VERSION" $'0.94.2\n'
 	write "$SRC/.github/env" $'golang-version=1.26\n'
+	write "$SRC/Dockerfile.operator" $'upstream Dockerfile\n'
+	write "$SRC/Dockerfile.ocp" $'OpenShift Dockerfile\n'
 	write "$SRC/.golangci.yml" $'version: "2"\nlinters:\n  enable:\n    - misspell\n    - revive\n'
 	write "$SRC/go.mod" $'module github.com/prometheus-operator/prometheus-operator\ngo 1.26.0\nrequire (\n github.com/prometheus-operator/prometheus-operator/pkg/client v0.94.1\n github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring v0.94.1\n)\nreplace github.com/prometheus-operator/prometheus-operator/pkg/client => ./pkg/client\n'
 	write "$SRC/pkg/client/go.mod" $'module github.com/prometheus-operator/prometheus-operator/pkg/client\ngo 1.26.0\nrequire github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring v0.94.1\n'
@@ -66,6 +69,7 @@ fixture() {
 	LEGACY=$(commit "$DOWN" 'legacy downstream')
 	git -C "$DOWN" tag -a v0.93.1-rhobs1 -m legacy
 	cp -a "$ROOT/rhobs" "$ROOT/.github" "$CONTROL/"
+	for file in "${ART_DOCKERFILES[@]}"; do cp -- "$ROOT/$file" "$CONTROL/$file"; done
 	SCRIPTS_COMMIT=$(commit "$CONTROL" 'RHOBS overlay')
 	mkdir "$T/bin"
 	for tool in docker make go gh; do ln -s "$ROOT/rhobs/test/fake-command.sh" "$T/bin/$tool"; done
@@ -151,6 +155,18 @@ test_prepare_transform() {
 	cmp "$SRC/vendor/example.org/dependency/patch.go" "$TREE/vendor/example.org/dependency/patch.go"
 	cmp "$SRC/.github/actions/setup-e2e/action.yaml" "$TREE/.github/actions/setup-e2e/action.yaml"
 	bash "$RELEASE" --root "$TREE" verify > /dev/null
+}
+test_art_dockerfiles_from_pinned_overlay() {
+	fixture; plan
+	for file in "${ART_DOCKERFILES[@]}"; do printf '\n# Changed after planning.\n' >> "$CONTROL/$file"; done
+	commit "$CONTROL" 'update overlay after planning' >/dev/null
+	prepare
+	eq "$(jq -r .scripts_commit "$TREE/rhobs/release.json")" "$SCRIPTS_COMMIT"
+	for file in "${ART_DOCKERFILES[@]}"; do
+		git -C "$CONTROL" show "$SCRIPTS_COMMIT:$file" > "$T/expected"
+		cmp -- "$T/expected" "$TREE/$file" || fail "$file differs from the pinned overlay"
+	done
+	cmp -- "$SRC/Dockerfile.ocp" "$TREE/Dockerfile.ocp"
 }
 test_rebuild_branch_and_noop() {
 	fixture; published_release
@@ -336,7 +352,7 @@ test_image_publication() {
 
 if [[ "${1:-}" == --case ]]; then "$2"; exit; fi
 tests=(test_plan_latest test_numeric_revisions test_partial_revision test_safety_defaults
-	test_prepare_transform test_rebuild_branch_and_noop test_legacy_rebuild test_rollover
+	test_prepare_transform test_art_dockerfiles_from_pinned_overlay test_rebuild_branch_and_noop test_legacy_rebuild test_rollover
 	test_rewritten_history test_missing_branch test_pinned_and_stale_plan test_vendor_guards
 	test_vendor_only_self_patch test_tag_publication test_partial_tag_publication test_tag_collision
 	test_published_imports test_ci_patch_failure test_ci_retained test_existing_pr_reused

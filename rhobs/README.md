@@ -6,6 +6,14 @@ fixes while changing the API group to `monitoring.rhobs`, Go module paths to
 `github.com/rhobs/obo-prometheus-operator`, and image references to RHOBS.
 The overlay also supplies the RHOBS/ART Dockerfiles and RHOBS-owned CI.
 
+Maintain `Dockerfile.operator`, `Dockerfile.admission-webhook`, and
+`Dockerfile.prometheus-config-reloader` on `rhobs-scripts`. They use the
+repository root as the build context; ART/Doozer pins the UBI base during rebase.
+Generated releases receive the pinned overlay, but existing `release-coo-*`
+branches do not update automatically. Backport applicable changes to those
+branches separately, and base new COO branches on a newly generated release.
+The `.ocp` Dockerfiles come from the OpenShift source snapshot.
+
 ## Release series and versions
 
 - A **new series** selects the highest numerically sorted `release-x.y` branch
