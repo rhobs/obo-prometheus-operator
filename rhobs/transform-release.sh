@@ -6,12 +6,24 @@ assert_clean
 source_commit=$(meta .source_commit)
 scripts_commit=$(meta .scripts_commit)
 version=$(meta .version)
+base_version=$(meta .base_version)
 previous=$(meta .previous_version)
 git merge-base --is-ancestor "$source_commit" HEAD || die "Release is not based on the pinned source commit"
 [[ "$(git rev-parse HEAD:rhobs)" == "$(git rev-parse "$scripts_commit:rhobs")" ]] ||
 	die "RHOBS overlay does not match scripts_commit"
 [[ "$(head -n1 VERSION)" == "$(meta .source_version)" ]] || die "Source VERSION no longer matches the plan"
 check_source_vendor "$source_commit"
+
+# The ART Dockerfiles describe the operator version, not the RHOBS revision.
+art_dockerfiles=(Dockerfile.operator Dockerfile.admission-webhook Dockerfile.prometheus-config-reloader)
+for file in "${art_dockerfiles[@]}"; do
+	[[ -f "$file" && ! -L "$file" ]] || die "Missing ART Dockerfile: $file"
+	count=$(grep -cE '^[[:blank:]]*ARG[[:blank:]]+VERSION=' "$file" || true)
+	[[ "$count" == 1 ]] || die "Expected exactly one ARG VERSION= in $file"
+done
+for file in "${art_dockerfiles[@]}"; do
+	sed -i -E "s|^([[:blank:]]*ARG[[:blank:]]+VERSION=)[^[:blank:]]*|\1v${base_version}|" "$file"
+done
 
 git ls-files -z > "$WORK/source-paths"
 while IFS= read -r -d '' file; do

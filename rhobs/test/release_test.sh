@@ -164,9 +164,44 @@ test_art_dockerfiles_from_pinned_overlay() {
 	eq "$(jq -r .scripts_commit "$TREE/rhobs/release.json")" "$SCRIPTS_COMMIT"
 	for file in "${ART_DOCKERFILES[@]}"; do
 		git -C "$CONTROL" show "$SCRIPTS_COMMIT:$file" > "$T/expected"
-		cmp -- "$T/expected" "$TREE/$file" || fail "$file differs from the pinned overlay"
+		sed -i 's/^ARG VERSION=.*/ARG VERSION=v0.94.2/' "$T/expected"
+		cmp -- "$T/expected" "$TREE/$file" || fail "$file differs from the versioned pinned overlay"
 	done
 	cmp -- "$SRC/Dockerfile.ocp" "$TREE/Dockerfile.ocp"
+}
+test_art_dockerfile_source_version() {
+	fixture
+	write "$SRC/VERSION" $'0.95.0\n'
+	commit "$SRC" 'new operator base version' >/dev/null
+	create_release
+	eq "$(jq -r .version "$TREE/rhobs/release.json")" 0.95.0-rhobs1
+	for file in "${ART_DOCKERFILES[@]}"; do
+		grep -qxF 'ARG VERSION=v0.95.0' "$TREE/$file" || fail "$file has the wrong operator version"
+	done
+}
+test_art_dockerfile_rebuild_version() {
+	fixture; published_release
+	plan --mode rebuild --force
+	TREE="$T/prepared2"; prepare
+	eq "$(jq -r .version "$TREE/rhobs/release.json")" 0.94.2-rhobs2
+	for file in "${ART_DOCKERFILES[@]}"; do
+		grep -qxF 'ARG VERSION=v0.94.2' "$TREE/$file" || fail "$file has the wrong operator version"
+	done
+}
+test_art_dockerfile_missing_version() {
+	fixture
+	sed -i '/^ARG VERSION=/d' "$CONTROL/Dockerfile.operator"
+	SCRIPTS_COMMIT=$(commit "$CONTROL" 'remove Dockerfile version')
+	plan; expect_failure prepare
+	contains "$T/prepare.err" 'Expected exactly one ARG VERSION= in Dockerfile.operator'
+}
+test_art_dockerfile_duplicate_version() {
+	fixture
+	printf '\nARG VERSION=v0.0.0\n' >> "$CONTROL/Dockerfile.admission-webhook"
+	SCRIPTS_COMMIT=$(commit "$CONTROL" 'duplicate Dockerfile version')
+	plan; expect_failure prepare
+	contains "$T/prepare.err" 'Expected exactly one ARG VERSION= in Dockerfile.admission-webhook'
+	cmp -- "$CONTROL/Dockerfile.operator" "$TREE/Dockerfile.operator"
 }
 test_rebuild_branch_and_noop() {
 	fixture; published_release
@@ -352,7 +387,9 @@ test_image_publication() {
 
 if [[ "${1:-}" == --case ]]; then "$2"; exit; fi
 tests=(test_plan_latest test_numeric_revisions test_partial_revision test_safety_defaults
-	test_prepare_transform test_art_dockerfiles_from_pinned_overlay test_rebuild_branch_and_noop test_legacy_rebuild test_rollover
+	test_prepare_transform test_art_dockerfiles_from_pinned_overlay test_art_dockerfile_source_version
+	test_art_dockerfile_rebuild_version test_art_dockerfile_missing_version test_art_dockerfile_duplicate_version
+	test_rebuild_branch_and_noop test_legacy_rebuild test_rollover
 	test_rewritten_history test_missing_branch test_pinned_and_stale_plan test_vendor_guards
 	test_vendor_only_self_patch test_tag_publication test_partial_tag_publication test_tag_collision
 	test_published_imports test_ci_patch_failure test_ci_retained test_existing_pr_reused

@@ -9,6 +9,8 @@ The overlay also supplies the RHOBS/ART Dockerfiles and RHOBS-owned CI.
 Maintain `Dockerfile.operator`, `Dockerfile.admission-webhook`, and
 `Dockerfile.prometheus-config-reloader` on `rhobs-scripts`. They use the
 repository root as the build context; ART/Doozer pins the UBI base during rebase.
+Preparation sets their `ARG VERSION` to the source operator version prefixed by
+`v`, without the RHOBS revision. ART/Doozer supplies the COO CPE during rebase.
 Generated releases receive the pinned overlay, but existing `release-coo-*`
 branches do not update automatically. Backport applicable changes to those
 branches separately, and base new COO branches on a newly generated release.
