@@ -4,9 +4,9 @@ WORKDIR /workspace
 # Copy source files
 COPY . .
 
-ENV GOFLAGS='-mod=readonly -tags=timetzdata'
-ENV CGO_ENABLED=1
-ENV GOEXPERIMENT=strictfipsruntime
+ENV GOFLAGS='-mod=readonly,timetzdata,strictfipsruntime,no_openssl'
+ENV CGO_ENABLED=0
+ENV GOFIPS140=certified
 
 # CGO required for FIPS/check-payload; upstream Makefile uses CGO_ENABLED=0 — build here instead
 RUN go build -tags strictfipsruntime -ldflags "-s -w" -o prometheus-config-reloader ./cmd/prometheus-config-reloader

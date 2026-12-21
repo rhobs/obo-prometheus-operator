@@ -4,11 +4,11 @@ WORKDIR /workspace
 # Copy source files
 COPY . .
 
-ENV GOFLAGS='-mod=readonly -tags=timetzdata'
+ENV GOFLAGS='-mod=readonly,timetzdata,strictfipsruntime,no_openssl'
 
 ENV GOTOOLCHAIN=local
-ENV CGO_ENABLED=1
-ENV GOEXPERIMENT=strictfipsruntime
+ENV CGO_ENABLED=0
+ENV GOFIPS140=certified
 
 RUN GOOS=$TARGETOS GOARCH=$TARGETARCH go build $GOFLAGS -o operator ./cmd/operator/
 

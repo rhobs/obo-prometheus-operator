@@ -4,10 +4,10 @@ WORKDIR /workspace
 # Copy source files
 COPY . .
 
-ENV GOFLAGS='-mod=readonly -tags=timetzdata'
+ENV GOFLAGS='-mod=readonly,timetzdata,strictfipsruntime,no_openssl'
 ENV GOTOOLCHAIN=local
-ENV CGO_ENABLED=1
-ENV GOEXPERIMENT=strictfipsruntime
+ENV CGO_ENABLED=0
+ENV GOFIPS140=certified
 # CGO required for FIPS/check-payload; upstream Makefile uses CGO_ENABLED=0 for this target — build here instead of touching the submodule Makefile.
 ARG TARGETOS TARGETARCH
 RUN VERSION="$(tr -d ' \t\n\r' < VERSION)" && \
